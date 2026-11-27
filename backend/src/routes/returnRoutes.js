@@ -11,6 +11,8 @@ const {
   listReturnsQuerySchema,
   createReturnSchema,
   updateReturnSchema,
+  transitionStatusSchema,
+  createNoteSchema,
 } = require('../validators/returnValidators');
 
 const router = express.Router();
@@ -38,6 +40,26 @@ router.patch(
   validateParams(uuidParamSchema),
   validateBody(updateReturnSchema),
   asyncHandler(returnController.updateReturn)
+);
+
+router.patch(
+  '/:id/status',
+  validateParams(uuidParamSchema),
+  validateBody(transitionStatusSchema),
+  asyncHandler(returnController.transitionStatus)
+);
+
+router.delete(
+  '/:id',
+  validateParams(uuidParamSchema),
+  asyncHandler(returnController.removeReturn)
+);
+
+router.post(
+  '/:id/notes',
+  validateParams(uuidParamSchema),
+  validateBody(createNoteSchema),
+  asyncHandler(returnController.addNote)
 );
 
 module.exports = { returnRoutes: router };

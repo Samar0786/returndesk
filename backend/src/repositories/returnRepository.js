@@ -253,6 +253,88 @@ async function updateRequestDetails(id, updates) {
 
   return rows[0] || null;
 }
+async function updateStatus(id, { status, resolution, refund_amount }) {
+  const { rows } = await pool.query(
+    `
+    UPDATE return_requests
+    SET
+      status = $1,
+      resolution = $2,
+      refund_amount = $3,
+      updated_at = NOW()
+    WHERE id = $4 AND deleted_at IS NULL
+    RETURNING
+      id,
+      reference,
+      customer_name,
+      customer_email,
+      customer_phone,
+      order_number,
+      item_name,
+      quantity,
+      reason,
+      status,
+      resolution,
+      refund_amount,
+      created_at,
+      updated_at
+    `,
+    [status, resolution, refund_amount, id]
+  );
+
+  return rows[0] || null;
+}
+
+async function softDeleteRequest(id) {
+  const { rows } = await pool.query(
+    `
+    UPDATE return_requests
+    SET
+      deleted_at = NOW(),
+      updated_at = NOW()
+    WHERE id = $1 AND deleted_at IS NULL
+    RETURNING id, reference, status, deleted_at
+    `,
+    [id]
+  );
+
+  return rows[0] || null;
+}
+
+async function addNote(requestId, { author_name, body }) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      `
+      INSERT INTO request_notes (request_id, author_name, body)
+      VALUES ($1, $2, $3)
+      RETURNING id, request_id, author_name, body, created_at
+      `,
+      [requestId, author_name, body]
+    );
+
+    await client.query(
+      `
+      UPDATE return_requests
+      SET updated_at = NOW()
+      WHERE id = $1 AND deleted_at IS NULL
+      `,
+      [requestId]
+    );
+
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 
 module.exports = {
   listRequests,
@@ -261,4 +343,7 @@ module.exports = {
   findLiveByOrderAndItem,
   createRequest,
   updateRequestDetails,
+  updateStatus,
+  softDeleteRequest,
+  addNote,
 };

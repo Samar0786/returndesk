@@ -2,6 +2,7 @@ const { AppError } = require('../errors/AppError');
 const {
   STATUSES,
   getAllowedNextStatuses,
+  canTransitionStatus,
   isLockedStatus,
   canRemoveStatus,
 } = require('../constants/returnDesk');
@@ -156,10 +157,160 @@ async function updateReturnRequest(id, updates) {
   return formatReturnRequest(updated, notes);
 }
 
+async function transitionReturnStatus(id, payload) {
+  const existing = await returnRepository.findById(id);
+  if (!existing) {
+    throw AppError.notFound('Return request not found.', 'RETURN_NOT_FOUND');
+  }
+
+  const currentStatus = existing.status;
+  const targetStatus = payload.status;
+  const allowedNext = getAllowedNextStatuses(currentStatus);
+
+  // Rule #1: Fixed lifecycle transitions only
+  if (targetStatus === currentStatus) {
+    throw AppError.conflict(
+      `Request is already in status "${currentStatus}".`,
+      {
+        current_status: currentStatus,
+        attempted_status: targetStatus,
+        allowed_next_statuses: allowedNext,
+      },
+      'INVALID_STATUS_TRANSITION'
+    );
+  }
+
+  if (!canTransitionStatus(currentStatus, targetStatus)) {
+    const message =
+      allowedNext.length === 0
+        ? `Cannot transition from "${currentStatus}" to "${targetStatus}". "${currentStatus}" is a final status.`
+        : `Cannot transition from "${currentStatus}" to "${targetStatus}". Legal next status(es): ${allowedNext.join(', ')}.`;
+
+    throw AppError.conflict(
+      message,
+      {
+        current_status: currentStatus,
+        attempted_status: targetStatus,
+        allowed_next_statuses: allowedNext,
+      },
+      'INVALID_STATUS_TRANSITION'
+    );
+  }
+
+  const hasResolutionInput =
+    payload.resolution !== undefined && payload.resolution !== null;
+  const hasRefundInput =
+    payload.refund_amount !== undefined && payload.refund_amount !== null;
+
+  let nextResolution = existing.resolution;
+  let nextRefundAmount =
+    existing.refund_amount !== null ? Number(existing.refund_amount) : null;
+
+  // Rule #2: Resolution and refund rules
+  if (targetStatus === 'Approved') {
+    if (!hasResolutionInput) {
+      throw AppError.unprocessable(
+        'Approving a request requires a resolution: Refund, Replacement, or Store Credit.',
+        { field: 'resolution' },
+        'RESOLUTION_REQUIRED'
+      );
+    }
+
+    nextResolution = payload.resolution;
+
+    if (nextResolution === 'Refund') {
+      if (!hasRefundInput || payload.refund_amount <= 0) {
+        throw AppError.unprocessable(
+          'A refund amount greater than 0 is required when resolution is "Refund".',
+          { field: 'refund_amount' },
+          'INVALID_REFUND_AMOUNT'
+        );
+      }
+      nextRefundAmount = payload.refund_amount;
+    } else {
+      if (hasRefundInput) {
+        throw AppError.unprocessable(
+          `Refund amount cannot be recorded when resolution is "${nextResolution}".`,
+          { field: 'refund_amount' },
+          'REFUND_AMOUNT_NOT_ALLOWED'
+        );
+      }
+      nextRefundAmount = null;
+    }
+  } else if (targetStatus === 'Completed') {
+    if (hasResolutionInput || hasRefundInput) {
+      throw AppError.unprocessable(
+        'Resolution and refund amount are locked at approval and cannot be modified when completing a request.',
+        { current_resolution: existing.resolution },
+        'RESOLUTION_LOCKED'
+      );
+    }
+  } else {
+    // Open -> In Review, or In Review -> Rejected
+    if (hasResolutionInput || hasRefundInput) {
+      throw AppError.unprocessable(
+        'Resolution and refund amount can only be set when moving a request to "Approved".',
+        { attempted_status: targetStatus },
+        'RESOLUTION_NOT_ALLOWED'
+      );
+    }
+    nextResolution = null;
+    nextRefundAmount = null;
+  }
+
+  const updated = await returnRepository.updateStatus(id, {
+    status: targetStatus,
+    resolution: nextResolution,
+    refund_amount: nextRefundAmount,
+  });
+
+  const notes = await returnRepository.findNotesByRequestId(id);
+  return formatReturnRequest(updated, notes);
+}
+
+async function removeReturnRequest(id) {
+  const existing = await returnRepository.findById(id);
+  if (!existing) {
+    throw AppError.notFound('Return request not found.', 'RETURN_NOT_FOUND');
+  }
+
+  // Rule #5: Only Open or Rejected requests may be removed (soft-deleted)
+  if (!canRemoveStatus(existing.status)) {
+    throw AppError.conflict(
+      `Cannot remove a request in status "${existing.status}". Only "Open" or "Rejected" requests can be removed from the desk.`,
+      {
+        current_status: existing.status,
+        removable_statuses: ['Open', 'Rejected'],
+      },
+      'REMOVAL_NOT_ALLOWED'
+    );
+  }
+
+  const removed = await returnRepository.softDeleteRequest(id);
+  return {
+    id: removed.id,
+    reference: removed.reference,
+    status: removed.status,
+    removed: true,
+  };
+}
+
+async function addNoteToRequest(id, payload) {
+  const existing = await returnRepository.findById(id);
+  if (!existing) {
+    throw AppError.notFound('Return request not found.', 'RETURN_NOT_FOUND');
+  }
+
+  return returnRepository.addNote(id, payload);
+}
+
 module.exports = {
   formatReturnRequest,
   listReturnRequests,
   getReturnRequestById,
   createReturnRequest,
   updateReturnRequest,
+  transitionReturnStatus,
+  removeReturnRequest,
+  addNoteToRequest,
 };
