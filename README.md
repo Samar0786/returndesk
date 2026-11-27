@@ -2,7 +2,7 @@
 
 A full-stack returns and replacements support desk built with **Next.js (App Router)**, **Node.js / Express**, **PostgreSQL**, and **Tailwind CSS**.
 
-* **Live Application:** `https://returndesk-iid6e5a15-mohd-samars-projects.vercel.app/`
+* **Live Application:** `https://returndesk-livid.vercel.app/`
 * **Live API Health Check:** `https://returndesk-d53n.onrender.com/health`
 * **Repository:** `https://github.com/Samar0786/returndesk`
 
