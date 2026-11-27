@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import ReturnsDesk from '@/components/ReturnsDesk';
+import DeskShell from '@/components/DeskShell';
 
 function DeskFallback() {
   return (
@@ -12,7 +12,7 @@ function DeskFallback() {
 export default function HomePage() {
   return (
     <Suspense fallback={<DeskFallback />}>
-      <ReturnsDesk />
+      <DeskShell />
     </Suspense>
   );
 }
