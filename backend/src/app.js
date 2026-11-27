@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const { pool } = require('./db/pool');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+const { returnRoutes } = require('./routes/returnRoutes');
 
 const app = express();
 
@@ -44,7 +45,8 @@ app.get('/health', async (_req, res) => {
   }
 });
 
-// v1 routes will be mounted here in Commit 5
+
+app.use('/api/v1/returns', returnRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
