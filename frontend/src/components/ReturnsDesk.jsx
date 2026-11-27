@@ -222,11 +222,10 @@ export default function ReturnsDesk({ headerAction = null, refreshKey = 0 }) {
               setStatusFilter('');
               setPage(1);
             }}
-            className={`flex flex-col rounded-xl border p-3 text-left transition ${
-              statusFilter === ''
+            className={`flex flex-col rounded-xl border p-3 text-left transition ${statusFilter === ''
                 ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600/20'
                 : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
-            }`}
+              }`}
           >
             <span className="text-xs font-medium text-slate-500">All Requests</span>
             <span className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
@@ -244,11 +243,10 @@ export default function ReturnsDesk({ headerAction = null, refreshKey = 0 }) {
                 key={status}
                 type="button"
                 onClick={() => handleStatusSelect(status)}
-                className={`flex flex-col rounded-xl border p-3 text-left transition ${
-                  isSelected
+                className={`flex flex-col rounded-xl border p-3 text-left transition ${isSelected
                     ? `${style.accent} ring-1 ring-inset ring-slate-900/10`
                     : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
-                }`}
+                  }`}
               >
                 <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
                   <span className={`h-2 w-2 rounded-full ${style.dot}`} />
@@ -596,7 +594,9 @@ export default function ReturnsDesk({ headerAction = null, refreshKey = 0 }) {
                               )}
                             </div>
                           ) : (
-                            <span className="text-xs text-slate-400">Pending</span>
+                            <span className="text-xs text-slate-400">
+                              {req.status === 'Rejected' ? '—' : 'Pending'}
+                            </span>
                           )}
                         </td>
                         <td className="px-4 py-3.5 align-top text-right whitespace-nowrap">
